@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Wallet4Fun</string>
+    <string name="title_activity_main">Wallet4Fun</string>
+    <string name="package_name">com.wallet4fun.app</string>
+    <string name="custom_url_scheme">com.wallet4fun.app</string>
+</resources>
