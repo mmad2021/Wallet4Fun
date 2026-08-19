@@ -183,7 +183,7 @@ function App() {
           <motion.div className="screen" key={tab} initial={{ opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: .2 }}>
             {tab === 'home' && <>
               <header className="topbar">
-                <div className="profile-button"><span>KL</span><div><small>Good morning</small><strong>Ko Loth</strong></div></div>
+                <div className="profile-button"><span>KL</span><div><small>Good morning</small><strong>Ko Sloth</strong></div></div>
                 <button className="icon-button notification"><Bell size={20} /><i /></button>
               </header>
 
@@ -217,13 +217,13 @@ function App() {
 
             {tab === 'cards' && <>
               <header className="page-header"><span className="eyebrow">Wallet cards</span><h1>Your cards</h1><p>A safer way to pay online and in person.</p></header>
-              <motion.section className="virtual-card" initial={{ rotateY: -8, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }}><div className="card-brand"><span>Wallet<span>4</span>Fun</span><Wifi /></div><strong>•••• &nbsp; •••• &nbsp; •••• &nbsp; 4817</strong><div><span><small>CARD HOLDER</small>KO LOTH</span><span><small>EXPIRES</small>08/29</span></div></motion.section>
+              <motion.section className="virtual-card" initial={{ rotateY: -8, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }}><div className="card-brand"><span>Wallet<span>4</span>Fun</span><Wifi /></div><strong>•••• &nbsp; •••• &nbsp; •••• &nbsp; 4817</strong><div><span><small>CARD HOLDER</small>Ko Sloth</span><span><small>EXPIRES</small>08/29</span></div></motion.section>
               <button className="settings-row" onClick={() => setToast('Card controls opened')}><span><ShieldCheck /></span><div><strong>Card controls</strong><small>Freeze, limits, online payments</small></div><ChevronRight /></button>
             </>}
 
             {tab === 'profile' && <>
               <header className="page-header"><span className="eyebrow">Account</span><h1>Profile</h1><p>Verified and protected.</p></header>
-              <section className="identity-card"><span className="avatar-large">KL</span><div><h2>Ko Loth</h2><p>+95 9 777 123 456</p><span><ShieldCheck size={15} /> Identity verified</span></div></section>
+              <section className="identity-card"><span className="avatar-large">KL</span><div><h2>Ko Sloth</h2><p>+95 9 777 123 456</p><span><ShieldCheck size={15} /> Identity verified</span></div></section>
               <button className="settings-row demo-controls-row" onClick={() => setShowScenarios(true)}><span><Settings2 /></span><div><strong>Demo controls</strong><small>Next outcome: {scenario.offline ? 'connection interrupted' : scenario.outcome}</small></div><ChevronRight /></button>
               {['Security & biometrics', 'Limits & verification', 'Help and support'].map((label, i) => <button className="settings-row" key={label} onClick={() => setToast(`${label} opened`)}><span>{i === 0 ? <Fingerprint /> : i === 1 ? <ShieldCheck /> : <Phone />}</span><div><strong>{label}</strong><small>{i === 0 ? 'Face ID is enabled' : i === 1 ? 'View wallet limits' : 'We’re here 24/7'}</small></div><ChevronRight /></button>)}
             </>}
