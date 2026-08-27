@@ -1,18 +1,23 @@
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowDownLeft, ArrowLeft, ArrowUpRight, Bell, Check, ChevronRight,
   CircleDollarSign, CreditCard, Eye, EyeOff, FileText, Fingerprint,
   History, Home, Lightbulb, MoreHorizontal, Phone, QrCode, ReceiptText, ScanLine,
   Send, Settings2, ShieldCheck, Smartphone, UserRound, WalletCards, Wifi,
-  X, Zap, Clock3, AlertTriangle, RotateCcw,
+  X, Zap, Clock3, AlertTriangle, RotateCcw, Moon, Sun, Monitor, Snowflake, Store,
 } from 'lucide-react'
 import './App.css'
 import { buildTimeline, defaultScenario, statusMessage, type ActionId, type DemoScenario, type TransactionStatus, type WalletTransaction as Transaction } from './core/demoEngine'
 import { MerchantQrJourney, TransferJourney } from './features/Phase2Journeys'
+import { BillPaymentJourney } from './features/BillPaymentJourney'
+import { CashJourney } from './features/CashJourneys'
+import { CardControls, type CardSettings } from './features/CardControls'
+import { PartnerApp } from './features/PartnerApp'
 
 type Tab = 'home' | 'activity' | 'cards' | 'profile'
 type FlowStep = 'form' | 'review' | 'success'
+type ThemePreference = 'light' | 'dark' | 'system'
 const actionMeta: Record<ActionId, { label: string; helper: string; icon: typeof Send }> = {
   send: { label: 'Send money', helper: 'Transfer to any Wallet4Fun user', icon: Send },
   cashin: { label: 'Cash in', helper: 'Add money to your wallet', icon: ArrowDownLeft },
@@ -140,6 +145,22 @@ function ScenarioSheet({ scenario, onChange, onClose }: { scenario: DemoScenario
   </motion.div>
 }
 
+function ThemeSheet({ value, onChange, onClose }: { value: ThemePreference; onChange: (theme: ThemePreference) => void; onClose: () => void }) {
+  const options: { id: ThemePreference; label: string; helper: string; icon: typeof Sun }[] = [
+    { id: 'light', label: 'Light', helper: 'Bright and warm', icon: Sun },
+    { id: 'dark', label: 'Dark', helper: 'Comfortable in low light', icon: Moon },
+    { id: 'system', label: 'Use device setting', helper: 'Changes with your phone', icon: Monitor },
+  ]
+  return <motion.div className="sheet-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+    <motion.section className="flow-sheet theme-sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 28, stiffness: 300 }} onClick={(event) => event.stopPropagation()}>
+      <div className="sheet-handle" />
+      <header className="sheet-header"><span className="sheet-icon"><Moon /></span><div><span className="eyebrow">Display</span><h2>Choose appearance</h2></div><button className="icon-button sheet-close" onClick={onClose} aria-label="Close appearance settings"><X /></button></header>
+      <div className="theme-options">{options.map(({ id, label, helper, icon: Icon }) => <button className={value === id ? 'selected' : ''} key={id} onClick={() => onChange(id)} aria-pressed={value === id}><span><Icon /></span><div><strong>{label}</strong><small>{helper}</small></div><i>{value === id && <Check />}</i></button>)}</div>
+      <p className="theme-note">Dark mode keeps payment status colors distinct while reducing glare on sensitive money screens.</p>
+    </motion.section>
+  </motion.div>
+}
+
 function ReceiptSheet({ transaction, onClose, onToast }: { transaction: Transaction; onClose: () => void; onToast: (message: string) => void }) {
   const statusIcon = transaction.status === 'completed' ? <Check /> : transaction.status === 'pending' ? <Clock3 /> : transaction.status === 'reversed' ? <RotateCcw /> : <AlertTriangle />
   return <motion.div className="sheet-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={onClose}>
@@ -163,8 +184,29 @@ function App() {
   const [toast, setToast] = useState('')
   const [scenario, setScenario] = useState<DemoScenario>(defaultScenario)
   const [showScenarios, setShowScenarios] = useState(false)
+  const [showThemes, setShowThemes] = useState(false)
+  const [showCardControls, setShowCardControls] = useState(false)
+  const [cardSettings, setCardSettings] = useState<CardSettings>({ frozen: false, online: true, contactless: true, atm: true, mobileWallet: true, overseas: false, dailyPurchaseLimit: 1000, dailyAtmLimit: 250 })
+  const [appMode, setAppMode] = useState<'personal' | 'partner'>('personal')
+  const [theme, setTheme] = useState<ThemePreference>(() => {
+    const stored = localStorage.getItem('wallet4fun-theme')
+    return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system'
+  })
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null)
   const visibleTransactions = useMemo(() => tab === 'home' ? transactions.slice(0, 3) : transactions, [tab, transactions])
+
+  useLayoutEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const applyTheme = () => {
+      const resolved = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme
+      document.documentElement.dataset.theme = resolved
+      document.documentElement.style.colorScheme = resolved
+    }
+    localStorage.setItem('wallet4fun-theme', theme)
+    applyTheme()
+    media.addEventListener('change', applyTheme)
+    return () => media.removeEventListener('change', applyTheme)
+  }, [theme])
 
   const complete = (transaction: Transaction) => {
     if (transaction.status === 'completed') setBalance((value) => value + transaction.amount)
@@ -175,6 +217,8 @@ function App() {
     { id: 'home', label: 'Home', icon: Home }, { id: 'activity', label: 'Activity', icon: History },
     { id: 'cards', label: 'Cards', icon: CreditCard }, { id: 'profile', label: 'Profile', icon: UserRound },
   ]
+
+  if (appMode === 'partner') return <div className="app-stage"><main className="phone-shell partner-shell"><PartnerApp scenario={scenario} onExit={() => { setAppMode('personal'); setTab('home') }} onToast={setToast} /></main><AnimatePresence>{toast && <motion.button className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 15 }} onClick={() => setToast('')} onAnimationComplete={() => window.setTimeout(() => setToast(''), 2200)}><Check size={16} />{toast}</motion.button>}</AnimatePresence></div>
 
   return (
     <div className="app-stage">
@@ -217,13 +261,15 @@ function App() {
 
             {tab === 'cards' && <>
               <header className="page-header"><span className="eyebrow">Wallet cards</span><h1>Your cards</h1><p>A safer way to pay online and in person.</p></header>
-              <motion.section className="virtual-card" initial={{ rotateY: -8, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }}><div className="card-brand"><span>Wallet<span>4</span>Fun</span><Wifi /></div><strong>•••• &nbsp; •••• &nbsp; •••• &nbsp; 4817</strong><div><span><small>CARD HOLDER</small>Ko Sloth</span><span><small>EXPIRES</small>08/29</span></div></motion.section>
-              <button className="settings-row" onClick={() => setToast('Card controls opened')}><span><ShieldCheck /></span><div><strong>Card controls</strong><small>Freeze, limits, online payments</small></div><ChevronRight /></button>
+              <motion.section className={`virtual-card ${cardSettings.frozen ? 'card-frozen' : ''}`} initial={{ rotateY: -8, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }}><div className="card-brand"><span>Wallet<span>4</span>Fun</span><Wifi /></div><strong>•••• &nbsp; •••• &nbsp; •••• &nbsp; 4817</strong><div><span><small>CARD HOLDER</small>Ko Sloth</span><span><small>{cardSettings.frozen ? 'STATUS' : 'EXPIRES'}</small>{cardSettings.frozen ? 'FROZEN' : '08/29'}</span></div></motion.section>
+              <button className="settings-row" onClick={() => setShowCardControls(true)}><span>{cardSettings.frozen ? <Snowflake /> : <ShieldCheck />}</span><div><strong>Card controls</strong><small>{cardSettings.frozen ? 'Card is frozen' : 'Freeze, limits, online payments'}</small></div><ChevronRight /></button>
             </>}
 
             {tab === 'profile' && <>
               <header className="page-header"><span className="eyebrow">Account</span><h1>Profile</h1><p>Verified and protected.</p></header>
               <section className="identity-card"><span className="avatar-large">KL</span><div><h2>Ko Sloth</h2><p>+95 9 777 123 456</p><span><ShieldCheck size={15} /> Identity verified</span></div></section>
+              <button className="partner-mode-entry" onClick={() => setAppMode('partner')}><span><Store /></span><div><small>Wallet4Fun Partner</small><strong>Switch to Moonlight Market</strong><em>Accept payments and manage sales</em></div><ChevronRight /></button>
+              <button className="settings-row appearance-row" onClick={() => setShowThemes(true)}><span>{theme === 'dark' ? <Moon /> : theme === 'light' ? <Sun /> : <Monitor />}</span><div><strong>Appearance</strong><small>{theme === 'system' ? 'Use device setting' : `${theme[0].toUpperCase()}${theme.slice(1)} mode`}</small></div><ChevronRight /></button>
               <button className="settings-row demo-controls-row" onClick={() => setShowScenarios(true)}><span><Settings2 /></span><div><strong>Demo controls</strong><small>Next outcome: {scenario.offline ? 'connection interrupted' : scenario.outcome}</small></div><ChevronRight /></button>
               {['Security & biometrics', 'Limits & verification', 'Help and support'].map((label, i) => <button className="settings-row" key={label} onClick={() => setToast(`${label} opened`)}><span>{i === 0 ? <Fingerprint /> : i === 1 ? <ShieldCheck /> : <Phone />}</span><div><strong>{label}</strong><small>{i === 0 ? 'Face ID is enabled' : i === 1 ? 'View wallet limits' : 'We’re here 24/7'}</small></div><ChevronRight /></button>)}
             </>}
@@ -242,8 +288,13 @@ function App() {
 
       <AnimatePresence>{activeFlow === 'send' && <TransferJourney balance={balance} scenario={scenario} onClose={() => setActiveFlow(null)} onComplete={complete} />}</AnimatePresence>
       <AnimatePresence>{activeFlow === 'qr' && <MerchantQrJourney balance={balance} scenario={scenario} onClose={() => setActiveFlow(null)} onComplete={complete} />}</AnimatePresence>
-      <AnimatePresence>{activeFlow && !['send', 'qr'].includes(activeFlow) && <FlowSheet action={activeFlow} balance={balance} scenario={scenario} onClose={() => setActiveFlow(null)} onComplete={complete} />}</AnimatePresence>
+      <AnimatePresence>{activeFlow === 'bills' && <BillPaymentJourney balance={balance} scenario={scenario} onClose={() => setActiveFlow(null)} onComplete={complete} />}</AnimatePresence>
+      <AnimatePresence>{activeFlow === 'cashin' && <CashJourney direction="cashin" balance={balance} scenario={scenario} onClose={() => setActiveFlow(null)} onComplete={complete} />}</AnimatePresence>
+      <AnimatePresence>{activeFlow === 'cashout' && <CashJourney direction="cashout" balance={balance} scenario={scenario} onClose={() => setActiveFlow(null)} onComplete={complete} />}</AnimatePresence>
+      <AnimatePresence>{activeFlow && !['send', 'qr', 'bills', 'cashin', 'cashout'].includes(activeFlow) && <FlowSheet action={activeFlow} balance={balance} scenario={scenario} onClose={() => setActiveFlow(null)} onComplete={complete} />}</AnimatePresence>
       <AnimatePresence>{showScenarios && <ScenarioSheet scenario={scenario} onChange={setScenario} onClose={() => setShowScenarios(false)} />}</AnimatePresence>
+      <AnimatePresence>{showThemes && <ThemeSheet value={theme} onChange={setTheme} onClose={() => setShowThemes(false)} />}</AnimatePresence>
+      <AnimatePresence>{showCardControls && <CardControls settings={cardSettings} onChange={setCardSettings} onClose={() => setShowCardControls(false)} onToast={setToast} />}</AnimatePresence>
       <AnimatePresence>{selectedTransaction && <ReceiptSheet transaction={selectedTransaction} onClose={() => setSelectedTransaction(null)} onToast={setToast} />}</AnimatePresence>
       <AnimatePresence>{toast && <motion.button className="toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 15 }} onClick={() => setToast('')} onAnimationComplete={() => window.setTimeout(() => setToast(''), 2200)}><Check size={16} />{toast}</motion.button>}</AnimatePresence>
     </div>
